@@ -10,6 +10,8 @@ import {
   reminderHoursToTriggerSeconds,
 } from '../lib/calendar/ics/generateIcs.js';
 import { parseIcsHolidays } from '../lib/calendar/ics/parseIcs.js';
+import { filterPublicHolidays } from '../lib/calendar/holidays/publicHolidays.js';
+import { holidaysQuerySchema } from '../lib/calendar/validation/schemas.js';
 
 const holidays2026 = computeLocalHolidays('AT', 2026);
 
@@ -308,5 +310,79 @@ describe('ICS-Parser', () => {
     expect(holidays.some((h) => h.date === '2026-01-01')).toBe(true);
     expect(holidays.some((h) => h.name.includes('Neujahr'))).toBe(true);
     expect(holidays.some((h) => h.date === '2026-01-06')).toBe(true);
+  });
+
+  const importDates = (dtstart, extra = [], year = 2026) =>
+    parseIcsHolidays(
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        `DTSTART${dtstart}`,
+        ...extra,
+        'SUMMARY:Feiertag',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n'),
+      { year }
+    ).map((h) => h.date);
+
+  it.each([
+    ['ganztägig', ';VALUE=DATE:20260106'],
+    ['ohne Zeitzone', ':20260106T000000'],
+    ['TZID Wien, Mitternacht', ';TZID=Europe/Vienna:20260106T000000'],
+    ['TZID Wien, 23:30 Uhr', ';TZID=Europe/Vienna:20260106T233000'],
+    ['TZID aus Outlook', ';TZID=W. Europe Standard Time:20260106T000000'],
+    ['UTC, Mitternacht in Wien', ':20260105T230000Z'],
+    ['TZID New York, abends', ';TZID=America/New_York:20260106T200000'],
+    ['unbekannte TZID', ';TZID=Quatsch/Zone:20260106T000000'],
+  ])('Kalenderdatum hängt nicht von der Serverzeit ab: %s', (_name, dtstart) => {
+    expect(importDates(dtstart)).toEqual(['2026-01-06']);
+  });
+
+  it('Sommerzeit: Mitternacht in Wien bleibt am selben Tag', () => {
+    expect(importDates(';TZID=Europe/Vienna:20260815T000000')).toEqual(['2026-08-15']);
+  });
+
+  it('Jahresgrenze: Neujahr um Mitternacht gehört zum neuen Jahr', () => {
+    const newYear = ';TZID=Europe/Vienna:20260101T000000';
+    expect(importDates(newYear)).toEqual(['2026-01-01']);
+    expect(importDates(newYear, [], 2025)).toEqual([]);
+    expect(importDates(newYear, ['RRULE:FREQ=YEARLY'])).toEqual(['2026-01-01']);
+  });
+});
+
+describe('Gesetzliche Feiertage', () => {
+  // Auszug aus der Antwort von Nager.Date
+  const nager = [
+    { date: '2027-01-01', global: true, counties: null, types: ['Public'] },
+    { date: '2027-03-19', global: false, counties: ['AT-2', 'AT-6'], types: ['School'] },
+    { date: '2027-11-15', global: false, counties: ['AT-3', 'AT-9'], types: ['School'] },
+  ];
+  const nagerDe = [
+    { date: '2027-01-01', global: true, counties: null, types: ['Public'] },
+    { date: '2027-05-27', global: false, counties: ['DE-BY', 'DE-HE'], types: ['Public'] },
+    { date: '2027-11-17', global: false, counties: ['DE-SN'], types: ['Public'] },
+  ];
+  const dates = (list) => list.map((h) => h.date);
+
+  it('Österreich: schulfreie Landespatrone zählen nicht', () => {
+    expect(dates(filterPublicHolidays(nager))).toEqual(['2027-01-01']);
+  });
+
+  it('Deutschland: Landesfeiertage nur im gewählten Bundesland', () => {
+    expect(dates(filterPublicHolidays(nagerDe))).toEqual(['2027-01-01']);
+    expect(dates(filterPublicHolidays(nagerDe, 'DE-BY'))).toEqual([
+      '2027-01-01',
+      '2027-05-27',
+    ]);
+  });
+
+  it('Bundesland wird geprüft', () => {
+    const valid = (query) => holidaysQuerySchema.safeParse({ year: 2027, ...query }).success;
+    expect(valid({ country: 'DE', region: 'DE-BY' })).toBe(true);
+    expect(valid({ country: 'DE' })).toBe(true);
+    expect(valid({ country: 'DE', region: 'DE-XX' })).toBe(false);
+    expect(valid({ country: 'AT', region: 'DE-BY' })).toBe(false);
   });
 });

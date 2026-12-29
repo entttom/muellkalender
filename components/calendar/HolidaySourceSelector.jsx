@@ -1,10 +1,13 @@
 'use client';
 
 import { format, parseISO } from 'date-fns';
+import { GERMAN_STATES } from '../../lib/calendar/holidays/publicHolidays.js';
 
 export default function HolidaySourceSelector({
   country,
   setCountry,
+  region,
+  setRegion,
   useCustomIcs,
   setUseCustomIcs,
   customIcsUrl,
@@ -55,6 +58,28 @@ export default function HolidaySourceSelector({
           >
             <option value="AT">Österreich</option>
             <option value="DE">Deutschland</option>
+          </select>
+        </div>
+      )}
+
+      {holidayPolicy !== 'ma48-vienna' && country === 'DE' && (
+        <div>
+          <label htmlFor="region" className="block mb-2 text-sm font-semibold text-ink">
+            Bundesland
+          </label>
+          <select
+            id="region"
+            className="input-field"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            disabled={useCustomIcs}
+          >
+            <option value="">Nur bundesweite Feiertage</option>
+            {Object.entries(GERMAN_STATES).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
           </select>
         </div>
       )}

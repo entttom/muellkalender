@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { computeLocalHolidays } from '../../../lib/calendar/holidays/computeLocal.js';
+import { filterPublicHolidays } from '../../../lib/calendar/holidays/publicHolidays.js';
 import {
   formatZodError,
   holidaysQuerySchema,
@@ -10,13 +11,14 @@ export async function GET(request) {
   const parsed = holidaysQuerySchema.safeParse({
     country: searchParams.get('country'),
     year: searchParams.get('year') || new Date().getFullYear(),
+    region: searchParams.get('region') || undefined,
   });
 
   if (!parsed.success) {
     return NextResponse.json(formatZodError(parsed.error), { status: 400 });
   }
 
-  const { country, year } = parsed.data;
+  const { country, year, region } = parsed.data;
 
   try {
     const apiUrl = `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`;
@@ -33,7 +35,7 @@ export async function GET(request) {
       throw new Error('Ungültige Antwort von der Feiertags-API');
     }
 
-    const holidays = data.map((holiday) => {
+    const holidays = filterPublicHolidays(data, region).map((holiday) => {
       if (!holiday?.date || !/^\d{4}-\d{2}-\d{2}$/.test(holiday.date)) {
         throw new Error('Ungültiges Datumsformat in API-Antwort');
       }

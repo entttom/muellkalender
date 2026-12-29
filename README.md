@@ -11,7 +11,7 @@ Web-App zur Erstellung von Müllabfuhr-Kalendern im ICS-Format. Primär für die
 - **Profile**: `ma48-vienna`, `generic`, `custom`
 - **Feiertagsverschiebung**: Zählt betriebliche Sperrtage in der Woche und verschiebt nachfolgende Abholungen (Samstag als Nachholtag, Sonntag nicht)
 - **MA48-Sonderregeln**: Jahrweise Overrides (z. B. Weihnachten 2026: 25./26.12. offen). Unverifizierte Jahre nutzen die Standardregel inkl. UI-Hinweis
-- **Feiertagsquellen**: Nager.Date für AT/DE, lokaler Fallback (ohne Karfreitag als AT-Feiertag), eigene ICS-Datei/URL
+- **Feiertagsquellen**: Nager.Date für AT/DE (nur gesetzliche Feiertage, für DE mit Bundesland), lokaler Fallback (ohne Karfreitag als AT-Feiertag), eigene ICS-Datei/URL
 - **Biotonne**: 14-Tage-Rhythmus über ein Referenzdatum innerhalb des Winterzeitraums
 - **Zeiträume**: ganzes Jahr oder nur zukünftige Termine (Standard)
 - **Erinnerungen**: Stunden → korrekte VALARM-Trigger in Sekunden
@@ -36,6 +36,8 @@ lib/calendar/
 Standard: `Europe/Vienna` (AT/MA48), `Europe/Berlin` (DE).  
 Timed Events werden als **floating local times** geschrieben (kein serverabhängiges UTC). Ganztägige Termine nutzen `VALUE=DATE` und rutschen nicht auf den Vortag.
 
+Beim ICS-Import zählt das Datum in der Zeitzone des Termins (`TZID`); UTC-Termine werden in Ortszeit (`Europe/Vienna`) umgerechnet.
+
 ## MA48-Sonderregeln
 
 Einträge in `lib/calendar/rules/ma48.js`, z. B. 2026:
@@ -59,7 +61,7 @@ npm run build
 
 | Endpoint | Beschreibung |
 |----------|----------------|
-| `GET /api/holidays?country=AT\|DE&year=YYYY` | Feiertage inkl. `source` / `degraded` |
+| `GET /api/holidays?country=AT\|DE&year=YYYY[&region=DE-BY]` | Gesetzliche Feiertage inkl. `source` / `degraded` |
 | `POST /api/generate-ics` | ICS aus validiertem Request (Zod) |
 | `GET /api/fetch-ics?url=…&year=YYYY` | HTTPS-ICS-Proxy mit SSRF-Schutz |
 | `POST /api/parse-ics` | Gemeinsamer ICS-Parser für Datei-Uploads |
@@ -67,7 +69,7 @@ npm run build
 ## Einschränkungen
 
 - MA48-Sonderregeln sind nur für Jahre mit `verified: true` hinterlegt
-- Regionale DE-Feiertage (nur bundesweite Basis im Fallback) können abweichen
+- Der lokale Fallback kennt für DE nur bundesweite Feiertage; Feiertage einzelner Gemeinden fehlen immer
 - Wiederkehrende ICS-Events werden nur begrenzt expandiert
 
 ## Lizenz

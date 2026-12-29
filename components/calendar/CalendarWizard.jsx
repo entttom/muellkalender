@@ -37,6 +37,7 @@ export default function CalendarWizard() {
 
   const [holidayPolicy, setHolidayPolicy] = useState('ma48-vienna');
   const [country, setCountry] = useState('AT');
+  const [region, setRegion] = useState('');
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [pickupDay, setPickupDay] = useState('FR');
   const [eventName, setEventName] = useState('Restmüll');
@@ -84,8 +85,10 @@ export default function CalendarWizard() {
     try {
       const effectiveCountry =
         holidayPolicy === 'ma48-vienna' ? 'AT' : country;
+      const regionQuery =
+        effectiveCountry === 'DE' && region ? `&region=${region}` : '';
       const response = await fetch(
-        `/api/holidays?country=${effectiveCountry}&year=${selectedYear}`
+        `/api/holidays?country=${effectiveCountry}&year=${selectedYear}${regionQuery}`
       );
       const data = await response.json();
       if (!response.ok) {
@@ -101,7 +104,7 @@ export default function CalendarWizard() {
     } finally {
       setLoading(false);
     }
-  }, [country, holidayPolicy, selectedYear, useCustomIcs]);
+  }, [country, holidayPolicy, region, selectedYear, useCustomIcs]);
 
   useEffect(() => {
     if (useCustomIcs || holidayPolicy === 'custom') {
@@ -315,6 +318,8 @@ export default function CalendarWizard() {
     setHolidayPolicy,
     country,
     setCountry,
+    region,
+    setRegion,
     selectedYear,
     setSelectedYear,
     pickupDay,
