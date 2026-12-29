@@ -350,6 +350,49 @@ describe('ICS-Parser', () => {
     expect(importDates(newYear, [], 2025)).toEqual([]);
     expect(importDates(newYear, ['RRULE:FREQ=YEARLY'])).toEqual(['2026-01-01']);
   });
+
+  it.each([
+    ['ganztägig', ';VALUE=DATE:20200106', '2027-01-06'],
+    ['ohne Zeitzone', ':20200106T000000', '2027-01-06'],
+    ['TZID Wien', ';TZID=Europe/Vienna:20200106T000000', '2027-01-06'],
+    ['UTC', ':20200105T230000Z', '2027-01-06'],
+    ['Neujahr in Wien', ';TZID=Europe/Vienna:20200101T000000', '2027-01-01'],
+    ['Silvester abends', ';TZID=Europe/Vienna:20201231T233000', '2027-12-31'],
+    ['Sommerzeit', ';TZID=Europe/Vienna:20200815T000000', '2027-08-15'],
+  ])('jährliche Serie aus früherem Jahr: %s', (_name, dtstart, expected) => {
+    expect(importDates(dtstart, ['RRULE:FREQ=YEARLY'], 2027)).toEqual([expected]);
+  });
+
+  it('jährliche Serie: Ende und Ausnahmen werden beachtet', () => {
+    const start = ';VALUE=DATE:20200106';
+    const yearly = 'RRULE:FREQ=YEARLY';
+    expect(importDates(start, [`${yearly};UNTIL=20260106`], 2027)).toEqual([]);
+    expect(importDates(start, [yearly, 'EXDATE;VALUE=DATE:20270106'], 2027)).toEqual([]);
+    expect(importDates(start, [yearly], 2019)).toEqual([]);
+  });
+
+  it('jährliche Serie: verschobener Einzeltermin ersetzt den regulären', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:serie@test',
+      'DTSTART;VALUE=DATE:20200106',
+      'RRULE:FREQ=YEARLY',
+      'SUMMARY:Sperrtag',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:serie@test',
+      'RECURRENCE-ID;VALUE=DATE:20270106',
+      'DTSTART;VALUE=DATE:20270108',
+      'SUMMARY:Sperrtag verschoben',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    expect(parseIcsHolidays(ics, { year: 2027 })).toMatchObject([
+      { date: '2027-01-08', name: 'Sperrtag verschoben' },
+    ]);
+  });
 });
 
 describe('Gesetzliche Feiertage', () => {

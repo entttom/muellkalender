@@ -70,7 +70,7 @@ npm run build
 
 - MA48-Sonderregeln sind nur für Jahre mit `verified: true` hinterlegt
 - Der lokale Fallback kennt für DE nur bundesweite Feiertage; Feiertage einzelner Gemeinden fehlen immer
-- Wiederkehrende ICS-Events werden nur begrenzt expandiert
+- Von mehrtägigen ICS-Events zählt nur der erste Tag
 
 ## Lizenz
 
